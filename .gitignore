@@ -1,0 +1,9 @@
+.godot/
+*.log
+.vs/
+.idea/
+tmp/
+results/
+*.uid
+__pycache__/
+*.pyc

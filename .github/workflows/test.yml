@@ -1,0 +1,119 @@
+name: JustAACP Module Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      blazium_ref:
+        description: "Blazium engine git ref with JustAACP ClassDB bindings (branch, tag, or SHA)"
+        required: false
+        default: "feat/justaacp-classdb-bindings-48"
+        type: string
+      blazium_cli_ref:
+        description: "blazium-cli git ref (branch, tag, or SHA)"
+        required: false
+        default: "main"
+        type: string
+
+concurrency:
+  group: justaacp-module-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  justaacp:
+    name: Build editor, build blazium-cli, and run JustAACP suites
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout test project
+        uses: actions/checkout@v4
+
+      - name: Checkout Blazium engine
+        uses: actions/checkout@v4
+        with:
+          repository: blazium-games/blazium
+          ref: ${{ github.event.inputs.blazium_ref || 'feat/justaacp-classdb-bindings-48' }}
+          path: blazium
+          submodules: recursive
+
+      - name: Checkout blazium-cli
+        uses: actions/checkout@v4
+        with:
+          repository: blazium-games/blazium-cli
+          ref: ${{ github.event.inputs.blazium_cli_ref || 'main' }}
+          path: blazium-cli
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: blazium-cli/go.mod
+          cache-dependency-path: blazium-cli/go.sum
+
+      - name: Build official blazium-cli
+        working-directory: blazium-cli
+        run: go build -o blazium-cli.exe .
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install SCons
+        run: python -m pip install scons
+
+      - name: Build editor with tests and JustAACP
+        working-directory: blazium
+        run: python -m SCons platform=windows target=editor tests=yes module_justaacp_enabled=yes module_autowork_enabled=yes -j4
+
+      - name: Export paths
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "blazium/bin/blazium.windows.editor.tests.x86_64.console.exe"
+          $cli = Resolve-Path "blazium-cli/blazium-cli.exe"
+          Write-Host "Using editor: $exe"
+          Write-Host "Using blazium-cli: $cli"
+          "BLAZIUM_EXE=$exe" >> $env:GITHUB_ENV
+          "BLAZIUM_CLI_BIN=$cli" >> $env:GITHUB_ENV
+          "TEST_PROJECT=$($env:GITHUB_WORKSPACE)" >> $env:GITHUB_ENV
+
+      - name: Verify official CLI
+        shell: pwsh
+        run: |
+          & $env:BLAZIUM_CLI_BIN acp presets --json
+          if ($LASTEXITCODE -ne 0) { throw "blazium-cli acp presets failed with exit code $LASTEXITCODE" }
+
+      - name: Run JustAACP suites
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path results | Out-Null
+          & $env:BLAZIUM_EXE --headless --path $env:TEST_PROJECT -s run_tests.gd
+          if ($LASTEXITCODE -ne 0) {
+            throw "JustAACP runner failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Run suites through the native CLI with JUnit output
+        shell: pwsh
+        run: |
+          & $env:BLAZIUM_EXE --headless --path $env:TEST_PROJECT --aw-dir=res://tests --aw-junit=results/junit.xml
+          if ($LASTEXITCODE -ne 0) {
+            throw "JustAACP CLI run failed with exit code $LASTEXITCODE"
+          }
+          $xml = [xml](Get-Content results/junit.xml -Raw)
+          Write-Host "JUnit tests=$($xml.testsuites.tests) failures=$($xml.testsuites.failures)"
+          if ([int]$xml.testsuites.failures -ne 0) {
+            throw "JUnit reports failing tests"
+          }
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: justaacp-results
+          path: results/
+          if-no-files-found: ignore
