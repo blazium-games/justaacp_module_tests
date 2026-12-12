@@ -6,10 +6,10 @@ extends AutoworkTest
 
 const Helpers = preload("res://tests/justaacp_test_helpers.gd")
 
-const REQUEST_SIGNALS := PackedStringArray([
+const REQUEST_SIGNALS: PackedStringArray = [
 	"session_ready", "permission_requested", "elicitation_requested",
 	"prompt_completed", "protocol_error",
-])
+]
 
 
 func _start(tag: String, helpers: Helpers, log: Helpers.SignalLog) -> Array:

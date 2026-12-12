@@ -10,7 +10,7 @@ const READ_FILE := "tmp/justaacp_fs/hello.txt"
 const WRITE_FILE := "tmp/justaacp_fs/out.txt"
 const HIGH_RISK_FILE := ".mcp.json"
 
-const FS_SIGNALS := PackedStringArray(["session_ready", "prompt_completed", "protocol_error"])
+const FS_SIGNALS: PackedStringArray = ["session_ready", "prompt_completed", "protocol_error"]
 
 
 func _start(tag: String, helpers: Helpers, log: Helpers.SignalLog) -> Array:
@@ -128,3 +128,4 @@ func test_high_risk_write_is_denied_by_default() -> void:
 	assert_false(FileAccess.file_exists(_absolute(HIGH_RISK_FILE)), "a denied high-risk write should not create the file")
 	client.stop_agent()
 	client.free()
+	_cleanup_workspace()

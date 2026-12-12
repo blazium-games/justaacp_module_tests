@@ -12,7 +12,7 @@ extends AutoworkTest
 
 const Helpers = preload("res://tests/justaacp_test_helpers.gd")
 
-const PROXY_SIGNALS := PackedStringArray(["session_ready", "protocol_error", "disconnected"])
+const PROXY_SIGNALS: PackedStringArray = ["session_ready", "protocol_error", "disconnected"]
 
 
 func _skip_without_cli() -> bool:
@@ -76,7 +76,6 @@ static func _read_lines(stdio: FileAccess, collected: Array, count: int) -> void
 func test_mcp_server_exposes_three_code_mode_tools() -> void:
 	if _skip_without_cli():
 		return
-	var helpers := Helpers.new()
 	var pipe := OS.execute_with_pipe(Helpers.cli_path(), PackedStringArray(["mcp"]))
 	if pipe.is_empty() or not pipe.has("stdio"):
 		assert_true(false, "blazium-cli mcp should start with a stdio pipe")
@@ -90,6 +89,7 @@ func test_mcp_server_exposes_three_code_mode_tools() -> void:
 	}))
 	stdio.store_line(JSON.stringify({"jsonrpc": "2.0", "method": "notifications/initialized"}))
 	stdio.store_line(JSON.stringify({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}))
+	stdio.flush()
 
 	var collected: Array = []
 	var reader := Thread.new()
@@ -100,6 +100,10 @@ func test_mcp_server_exposes_three_code_mode_tools() -> void:
 	if reader.is_alive() and pid > 0:
 		OS.kill(pid)
 	reader.wait_to_finish()
+	stdio.close()
+	var stderr_pipe = pipe.get("stderr", null)
+	if stderr_pipe is FileAccess:
+		stderr_pipe.close()
 	if pid > 0:
 		OS.kill(pid)
 

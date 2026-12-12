@@ -6,7 +6,7 @@ extends AutoworkTest
 
 const Helpers = preload("res://tests/justaacp_test_helpers.gd")
 
-const TERMINAL_SIGNALS := PackedStringArray(["session_ready", "prompt_completed", "protocol_error"])
+const TERMINAL_SIGNALS: PackedStringArray = ["session_ready", "prompt_completed", "protocol_error"]
 
 
 func _start(tag: String, helpers: Helpers, log: Helpers.SignalLog) -> Array:
@@ -33,16 +33,16 @@ func test_terminal_create_wait_output_release_round_trip() -> void:
 	assert_true(done, "the terminal round trip should complete the prompt")
 
 	var records := Helpers.read_records(record)
-	var created := Helpers.client_response_for(records, "terminal/create").get("message", {})
+	var created: Dictionary = Helpers.client_response_for(records, "terminal/create").get("message", {})
 	assert_true(created.has("result"), "terminal/create should succeed: " + str(created))
 	var terminal_id := str(created.get("result", {}).get("terminalId", ""))
 	assert_false(terminal_id.is_empty(), "terminal/create should return a terminalId")
 
-	var waited := Helpers.client_response_for(records, "terminal/wait_for_exit").get("message", {})
+	var waited: Dictionary = Helpers.client_response_for(records, "terminal/wait_for_exit").get("message", {})
 	assert_eq(int(waited.get("result", {}).get("exitCode", -1)), 0, "the spawned command should exit with code 0")
 	assert_false(bool(waited.get("result", {}).get("timedOut", true)), "wait_for_exit should not time out")
 
-	var output_message := Helpers.client_response_for(records, "terminal/output").get("message", {})
+	var output_message: Dictionary = Helpers.client_response_for(records, "terminal/output").get("message", {})
 	assert_true(str(output_message.get("result", {}).get("output", "")).contains("term-ok"), "terminal/output should include the command output")
 
 	assert_true(Helpers.client_response_for(records, "terminal/release").has("message"), "terminal/release should be answered")

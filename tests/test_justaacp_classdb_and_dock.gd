@@ -4,9 +4,7 @@ extends AutoworkTest
 ## and JustAACPAgentDock.get_client must be scriptable so Autowork and GDScript
 ## tooling can drive the client without private access.
 
-const Helpers = preload("res://tests/justaacp_test_helpers.gd")
-
-const CLIENT_METHODS := PackedStringArray([
+const CLIENT_METHODS: PackedStringArray = [
 	"start_agent", "stop_agent", "is_connected_to_agent", "is_initialized",
 	"get_session_id", "get_current_mode", "get_available_commands", "get_config_options",
 	"set_workspace_root", "get_workspace_root", "send_initialize", "send_session_new",
@@ -14,14 +12,14 @@ const CLIENT_METHODS := PackedStringArray([
 	"send_session_set_mode", "send_session_set_config_option", "respond_permission",
 	"respond_elicitation", "build_session_new_params", "handle_incoming_message",
 	"set_capture_outbound_for_tests", "take_test_outbound_messages",
-])
+]
 
-const CLIENT_SIGNALS := PackedStringArray([
+const CLIENT_SIGNALS: PackedStringArray = [
 	"connected", "initialized", "disconnected", "session_ready", "agent_message_chunk",
 	"agent_thought_chunk", "tool_call_updated", "plan_updated", "commands_updated",
 	"mode_updated", "config_options_updated", "usage_updated", "prompt_completed",
 	"permission_requested", "elicitation_requested", "stderr_received", "protocol_error",
-])
+]
 
 
 func test_client_public_methods_are_bound() -> void:

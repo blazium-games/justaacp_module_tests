@@ -6,10 +6,10 @@ extends AutoworkTest
 
 const Helpers = preload("res://tests/justaacp_test_helpers.gd")
 
-const LIFECYCLE_SIGNALS := PackedStringArray([
+const LIFECYCLE_SIGNALS: PackedStringArray = [
 	"connected", "initialized", "disconnected", "session_ready",
 	"stderr_received", "protocol_error", "prompt_completed",
-])
+]
 
 
 func _skip_without_python() -> bool:
@@ -47,8 +47,8 @@ func test_direct_handshake_reaches_session_ready() -> void:
 		assert_eq(str(init_info.get("agentInfo", {}).get("name", "")), "mock-acp-agent")
 
 	client.stop_agent()
-	client.free()
 	assert_false(client.is_connected_to_agent(), "stop_agent should disconnect the client")
+	client.free()
 
 
 func test_stop_agent_is_idempotent() -> void:
@@ -63,8 +63,8 @@ func test_stop_agent_is_idempotent() -> void:
 	await helpers.pump_until(self, func(): return log.count("session_ready") > 0)
 	client.stop_agent()
 	client.stop_agent()
-	client.free()
 	assert_false(client.is_connected_to_agent(), "second stop_agent should be harmless")
+	client.free()
 
 
 func test_agent_exit_emits_disconnected() -> void:

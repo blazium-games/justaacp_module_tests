@@ -129,14 +129,25 @@ func pump_until(owner: Node, condition: Callable, timeout_sec: float = DEFAULT_T
 	return condition.call()
 
 
-## Records every emission of the signals it is connected to.
+## Records every emission of the signals it is connected to. Callable.bind()
+## appends bound values after the emitted arguments, so each arity has its own
+## recorder that takes the emitted values first and the signal name last.
 class SignalLog extends RefCounted:
 	var counts := {}
 	var last := {}
 
-	func record(signal_name: String, a0: Variant = null, a1: Variant = null) -> void:
+	func _store(signal_name: String, a0: Variant, a1: Variant) -> void:
 		counts[signal_name] = int(counts.get(signal_name, 0)) + 1
 		last[signal_name] = [a0, a1]
+
+	func record_0(signal_name: String) -> void:
+		_store(signal_name, null, null)
+
+	func record_1(a0: Variant, signal_name: String) -> void:
+		_store(signal_name, a0, null)
+
+	func record_2(a0: Variant, a1: Variant, signal_name: String) -> void:
+		_store(signal_name, a0, a1)
 
 	func count(signal_name: String) -> int:
 		return int(counts.get(signal_name, 0))
@@ -146,5 +157,14 @@ class SignalLog extends RefCounted:
 
 
 static func watch(client: Object, signal_names: PackedStringArray, log: SignalLog) -> void:
+	var arg_counts := {}
+	for info in client.get_signal_list():
+		arg_counts[str(info.get("name", ""))] = Array(info.get("args", [])).size()
 	for signal_name in signal_names:
-		client.connect(signal_name, log.record.bind(signal_name))
+		match int(arg_counts.get(signal_name, 0)):
+			0:
+				client.connect(signal_name, log.record_0.bind(signal_name))
+			1:
+				client.connect(signal_name, log.record_1.bind(signal_name))
+			_:
+				client.connect(signal_name, log.record_2.bind(signal_name))

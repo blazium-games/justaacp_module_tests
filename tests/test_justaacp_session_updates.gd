@@ -5,11 +5,11 @@ extends AutoworkTest
 
 const Helpers = preload("res://tests/justaacp_test_helpers.gd")
 
-const UPDATE_SIGNALS := PackedStringArray([
+const UPDATE_SIGNALS: PackedStringArray = [
 	"session_ready", "agent_message_chunk", "agent_thought_chunk", "tool_call_updated",
 	"plan_updated", "commands_updated", "mode_updated", "config_options_updated",
-	"usage_updated", "prompt_completed", "disconnected",
-])
+	"usage_updated", "prompt_completed", "disconnected", "protocol_error",
+]
 
 
 func _start_ready_client(tag: String, helpers: Helpers, log: Helpers.SignalLog, record: String) -> JustAACPClient:
@@ -41,7 +41,7 @@ func test_every_session_update_kind_is_routed() -> void:
 	assert_eq(str(log.args("agent_message_chunk")[0]), "mock-acp reply: __all__", "message chunk text should be extracted from content")
 	assert_gte(log.count("tool_call_updated"), 2, "tool_call and tool_call_update should both route to tool_call_updated")
 	assert_gte(log.count("plan_updated"), 1, "plan should route to plan_updated")
-	assert_gte(log.count("mode_updated"), 1, "current_mode_update should route to mode_updated")
+	assert_gte(log.count("mode_updated"), 2, "session/new and current_mode_update should both route to mode_updated")
 	assert_gte(log.count("config_options_updated"), 2, "session/new and config_option_update should both emit config_options_updated")
 	assert_gte(log.count("usage_updated"), 1, "usage_update should route to usage_updated")
 

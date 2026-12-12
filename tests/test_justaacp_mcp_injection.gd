@@ -28,6 +28,7 @@ func test_build_session_new_params_injects_cli_code_mode_server() -> void:
 		var expected_command := "blazium-cli.exe" if OS.has_feature("windows") else "blazium-cli"
 		assert_eq(str(cli_server.get("command", "")), expected_command, "the injected command should be the platform blazium-cli binary")
 		assert_eq(cli_server.get("args", []), ["mcp"], "the injected server should run the mcp subcommand")
+	client.free()
 
 
 func test_editor_jsonrpc_server_is_injected_only_while_running() -> void:
@@ -41,6 +42,7 @@ func test_editor_jsonrpc_server_is_injected_only_while_running() -> void:
 		return
 	client.free()
 	pending("JustAMCP is built, but the live editor server is not running in this headless session")
+
 
 func test_live_session_new_payload_reaches_agent() -> void:
 	if not Helpers.python_available():
