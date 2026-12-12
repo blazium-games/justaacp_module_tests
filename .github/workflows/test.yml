@@ -10,7 +10,7 @@ on:
       blazium_ref:
         description: "Blazium engine git ref with JustAACP ClassDB bindings (branch, tag, or SHA)"
         required: false
-        default: "fix/justaacp-windows-eof-and-headless-quit-48"
+        default: "blazium_4.8"
         type: string
       blazium_cli_ref:
         description: "blazium-cli git ref (branch, tag, or SHA)"
@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: blazium-games/blazium
-          ref: ${{ github.event.inputs.blazium_ref || 'fix/justaacp-windows-eof-and-headless-quit-48' }}
+          ref: ${{ github.event.inputs.blazium_ref || 'blazium_4.8' }}
           path: blazium
           submodules: recursive
 
