@@ -69,7 +69,7 @@ jobs:
 
       - name: Build editor with tests and JustAACP
         working-directory: blazium
-        run: python -m SCons platform=windows target=editor tests=yes module_justaacp_enabled=yes module_autowork_enabled=yes -j4
+        run: python -m SCons platform=windows target=editor tests=yes accesskit=no d3d12=no module_justaacp_enabled=yes module_autowork_enabled=yes -j4
 
       - name: Export paths
         shell: pwsh
