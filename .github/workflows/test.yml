@@ -74,7 +74,9 @@ jobs:
       - name: Export paths
         shell: pwsh
         run: |
-          $exe = Resolve-Path "blazium/bin/blazium.windows.editor.tests.x86_64.console.exe"
+          $exe = Get-ChildItem -Path "blazium/bin" -Filter "blazium.windows.editor*.exe" | Sort-Object { if ($_.Name -match 'console') { 0 } else { 1 } } | Select-Object -First 1
+          if (-not $exe) { Get-ChildItem -Path "blazium/bin" | Out-String | Write-Host; throw "Windows editor binary not found under blazium/bin" }
+          $exe = $exe.FullName
           $cli = Resolve-Path "blazium-cli/blazium-cli.exe"
           Write-Host "Using editor: $exe"
           Write-Host "Using blazium-cli: $cli"
