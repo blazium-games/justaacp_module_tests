@@ -94,7 +94,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path results | Out-Null
-          & $env:BLAZIUM_EXE --headless --path $env:TEST_PROJECT -s run_tests.gd
+          & $env:BLAZIUM_EXE --headless --editor --path $env:TEST_PROJECT -s run_tests.gd
           if ($LASTEXITCODE -ne 0) {
             throw "JustAACP runner failed with exit code $LASTEXITCODE"
           }
@@ -102,7 +102,7 @@ jobs:
       - name: Run suites through the native CLI with JUnit output
         shell: pwsh
         run: |
-          & $env:BLAZIUM_EXE --headless --path $env:TEST_PROJECT --aw-dir=res://tests --aw-junit=results/junit.xml
+          & $env:BLAZIUM_EXE --headless --editor --path $env:TEST_PROJECT -s run_tests.gd --aw-dir=res://tests --aw-junit=results/junit.xml
           if ($LASTEXITCODE -ne 0) {
             throw "JustAACP CLI run failed with exit code $LASTEXITCODE"
           }
