@@ -96,7 +96,7 @@ func test_mcp_server_exposes_three_code_mode_tools() -> void:
 	reader.start(_read_lines.bind(stdio, collected, 2))
 	var deadline := Time.get_ticks_msec() + 20000
 	while reader.is_alive() and Time.get_ticks_msec() < deadline:
-		await get_tree().process_frame
+		await Helpers.main_tree().process_frame
 	if reader.is_alive() and pid > 0:
 		OS.kill(pid)
 	reader.wait_to_finish()
