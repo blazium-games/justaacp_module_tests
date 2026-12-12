@@ -39,6 +39,13 @@ jobs:
           path: blazium
           submodules: recursive
 
+      - name: Keep engine checkout out of the project scan
+        shell: pwsh
+        run: |
+          # The engine checkout lives inside the test project folder. Without
+          # .gdignore the editor scans its build objects on import and stalls.
+          New-Item -ItemType File -Force -Path blazium/.gdignore | Out-Null
+
       - name: Checkout blazium-cli
         uses: actions/checkout@v4
         with:
@@ -92,6 +99,7 @@ jobs:
 
       - name: Run JustAACP suites
         shell: pwsh
+        timeout-minutes: 30
         run: |
           New-Item -ItemType Directory -Force -Path results | Out-Null
           & $env:BLAZIUM_EXE --headless --editor --path $env:TEST_PROJECT -s run_tests.gd
@@ -101,6 +109,7 @@ jobs:
 
       - name: Run suites through the native CLI with JUnit output
         shell: pwsh
+        timeout-minutes: 30
         run: |
           & $env:BLAZIUM_EXE --headless --editor --path $env:TEST_PROJECT -s run_tests.gd --aw-dir=res://tests --aw-junit=results/junit.xml
           if ($LASTEXITCODE -ne 0) {
