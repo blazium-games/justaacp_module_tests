@@ -127,7 +127,7 @@ jobs:
           if (-not $outText.Contains("AUTOWORK TEST SUMMARY")) {
             throw "JustAACP runner did not produce AUTOWORK TEST SUMMARY (exit=$($proc.ExitCode))"
           }
-          if ($outText -notmatch 'Failing Asserts:\s*(None!|0)\b') {
+          if ($outText -notmatch 'Failing Asserts:\s*(None!|0)(\r?\n|$)') {
             throw "JustAACP runner reported failing asserts"
           }
 
