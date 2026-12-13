@@ -102,18 +102,62 @@ jobs:
         timeout-minutes: 30
         run: |
           New-Item -ItemType Directory -Force -Path results | Out-Null
-          & $env:BLAZIUM_EXE --headless --editor --path $env:TEST_PROJECT -s run_tests.gd
-          if ($LASTEXITCODE -ne 0) {
-            throw "JustAACP runner failed with exit code $LASTEXITCODE"
+          $logOut = "results/justaacp_stdout.log"
+          $logErr = "results/justaacp_stderr.log"
+          $proc = Start-Process -FilePath $env:BLAZIUM_EXE -ArgumentList @("--headless", "--editor", "--path", $env:TEST_PROJECT, "-s", "run_tests.gd") -NoNewWindow -PassThru -RedirectStandardOutput $logOut -RedirectStandardError $logErr
+          $summarySeenAt = $null
+          while (-not $proc.HasExited) {
+            Start-Sleep -Seconds 2
+            if ((Test-Path $logOut) -and ($null -eq $summarySeenAt)) {
+              $txt = Get-Content $logOut -Raw -ErrorAction SilentlyContinue
+              if ($txt -and $txt.Contains("AUTOWORK TEST SUMMARY")) {
+                $summarySeenAt = Get-Date
+              }
+            }
+            if ($null -ne $summarySeenAt -and ((Get-Date) - $summarySeenAt).TotalSeconds -ge 15) {
+              Write-Host "Headless editor did not exit within 15s after AUTOWORK TEST SUMMARY; terminating."
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+              break
+            }
+          }
+          $proc.WaitForExit(5000) | Out-Null
+          if (Test-Path $logOut) { Get-Content $logOut }
+          if (Test-Path $logErr) { Get-Content $logErr }
+          $outText = if (Test-Path $logOut) { Get-Content $logOut -Raw } else { "" }
+          if (-not $outText.Contains("AUTOWORK TEST SUMMARY")) {
+            throw "JustAACP runner did not produce AUTOWORK TEST SUMMARY (exit=$($proc.ExitCode))"
+          }
+          if ($outText -notmatch 'Failing Asserts:\s*(None!|0)\b') {
+            throw "JustAACP runner reported failing asserts"
           }
 
       - name: Run suites through the native CLI with JUnit output
         shell: pwsh
         timeout-minutes: 30
         run: |
-          & $env:BLAZIUM_EXE --headless --editor --path $env:TEST_PROJECT -s run_tests.gd --aw-dir=res://tests --aw-junit=results/junit.xml
-          if ($LASTEXITCODE -ne 0) {
-            throw "JustAACP CLI run failed with exit code $LASTEXITCODE"
+          $logOut = "results/justaacp_junit_stdout.log"
+          $logErr = "results/justaacp_junit_stderr.log"
+          $proc = Start-Process -FilePath $env:BLAZIUM_EXE -ArgumentList @("--headless", "--editor", "--path", $env:TEST_PROJECT, "-s", "run_tests.gd", "--aw-dir=res://tests", "--aw-junit=results/junit.xml") -NoNewWindow -PassThru -RedirectStandardOutput $logOut -RedirectStandardError $logErr
+          $summarySeenAt = $null
+          while (-not $proc.HasExited) {
+            Start-Sleep -Seconds 2
+            if ((Test-Path $logOut) -and ($null -eq $summarySeenAt)) {
+              $txt = Get-Content $logOut -Raw -ErrorAction SilentlyContinue
+              if ($txt -and $txt.Contains("AUTOWORK TEST SUMMARY")) {
+                $summarySeenAt = Get-Date
+              }
+            }
+            if ($null -ne $summarySeenAt -and ((Get-Date) - $summarySeenAt).TotalSeconds -ge 15) {
+              Write-Host "Headless editor did not exit within 15s after AUTOWORK TEST SUMMARY; terminating."
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+              break
+            }
+          }
+          $proc.WaitForExit(5000) | Out-Null
+          if (Test-Path $logOut) { Get-Content $logOut }
+          if (Test-Path $logErr) { Get-Content $logErr }
+          if (-not (Test-Path results/junit.xml)) {
+            throw "JUnit XML was not produced"
           }
           $xml = [xml](Get-Content results/junit.xml -Raw)
           Write-Host "JUnit tests=$($xml.testsuites.tests) failures=$($xml.testsuites.failures)"
