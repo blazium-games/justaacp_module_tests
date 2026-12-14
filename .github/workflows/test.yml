@@ -57,6 +57,11 @@ jobs:
           ref: ${{ github.event.inputs.blazium_cli_ref || 'main' }}
           path: blazium-cli
 
+      - name: Keep blazium-cli checkout out of the project scan
+        shell: pwsh
+        run: |
+          New-Item -ItemType File -Force -Path blazium-cli/.gdignore | Out-Null
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:

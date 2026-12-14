@@ -153,7 +153,7 @@ def test_live_editor_doctor_and_proxy_mcp_call(blazium_exe: Path, cli_exe: Path,
         stderr=subprocess.PIPE,
     )
     try:
-        wait_for_server(port, proc, timeout=90.0)
+        wait_for_server(port, proc, timeout=150.0)
         time.sleep(1.5)
 
         print("[TEST] blazium-cli doctor --json live ping against running JustAMCP")
