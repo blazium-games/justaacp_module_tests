@@ -41,11 +41,12 @@ func test_editor_jsonrpc_server_is_injected_only_while_running() -> void:
 		pending("JustAMCP is not built into this editor; the live editor MCP entry was not checked")
 		return
 
-	var srv = Engine.get_singleton("JustAMCPServer")
-	assert_not_null(srv, "JustAMCPServer singleton should exist when JustAMCP is built")
-	var was_running := bool(srv.is_server_started())
-	if was_running:
-		srv.stop_server()
+	# Instantiate a JustAMCPServer (sets the C++ singleton while alive).
+	var srv = ClassDB.instantiate("JustAMCPServer")
+	assert_not_null(srv, "JustAMCPServer should instantiate when JustAMCP is built")
+	if srv == null:
+		client.free()
+		return
 
 	# When server is NOT running, blazium-editor-mcp must NOT be injected.
 	var params_stopped := client.build_session_new_params(Helpers.project_root())
@@ -72,6 +73,7 @@ func test_editor_jsonrpc_server_is_injected_only_while_running() -> void:
 	srv.stop_server()
 	var params_after := client.build_session_new_params(Helpers.project_root())
 	assert_true(_find_server(params_after.get("mcpServers", []), "blazium-editor-mcp").is_empty(), "blazium-editor-mcp should disappear after stop_server()")
+	srv.free()
 	client.free()
 
 
