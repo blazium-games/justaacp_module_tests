@@ -13,8 +13,10 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
+from typing import IO
 
 
 def find_free_port() -> int:
@@ -31,20 +33,37 @@ def is_port_open(host: str, port: int, timeout: float = 0.25) -> bool:
         return False
 
 
-def wait_for_server(port: int, proc: subprocess.Popen[bytes], timeout: float = 90.0) -> None:
+def _read_log_tail(log_file: IO[bytes] | None) -> str:
+    if log_file is None:
+        return ""
+    try:
+        log_file.flush()
+        log_file.seek(0)
+        return log_file.read().decode("utf-8", "replace")[-2000:]
+    except OSError:
+        return ""
+
+
+def wait_for_server(
+    port: int,
+    proc: subprocess.Popen[bytes],
+    timeout: float = 120.0,
+    log_file: IO[bytes] | None = None,
+) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if proc.poll() is not None:
-            out, err = proc.communicate(timeout=5)
             raise RuntimeError(
                 f"Blazium exited prematurely with code {proc.returncode}\n"
-                f"STDOUT:\n{out.decode('utf-8', 'replace')[-2000:]}\n"
-                f"STDERR:\n{err.decode('utf-8', 'replace')[-2000:]}"
+                f"OUTPUT:\n{_read_log_tail(log_file)}"
             )
         if is_port_open("127.0.0.1", port, timeout=0.3):
             return
         time.sleep(0.25)
-    raise TimeoutError(f"Timed out waiting for MCP server on 127.0.0.1:{port}")
+    raise TimeoutError(
+        f"Timed out waiting for MCP server on 127.0.0.1:{port}\n"
+        f"OUTPUT:\n{_read_log_tail(log_file)}"
+    )
 
 
 def stop_proc(proc: subprocess.Popen[bytes]) -> None:
@@ -138,6 +157,7 @@ def test_live_editor_doctor_and_proxy_mcp_call(blazium_exe: Path, cli_exe: Path,
     mcp_url = f"http://127.0.0.1:{port}/mcp"
 
     print(f"[TEST] Launching headless editor with JustAMCP on {mcp_url}")
+    log_file = tempfile.TemporaryFile()
     proc = subprocess.Popen(
         [
             str(blazium_exe),
@@ -149,11 +169,11 @@ def test_live_editor_doctor_and_proxy_mcp_call(blazium_exe: Path, cli_exe: Path,
             "--mcp-port",
             str(port),
         ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=log_file,
+        stderr=subprocess.STDOUT,
     )
     try:
-        wait_for_server(port, proc, timeout=150.0)
+        wait_for_server(port, proc, timeout=150.0, log_file=log_file)
         time.sleep(1.5)
 
         print("[TEST] blazium-cli doctor --json live ping against running JustAMCP")
