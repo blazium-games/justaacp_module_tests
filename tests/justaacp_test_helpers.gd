@@ -119,13 +119,25 @@ static func mock_args(record_path: String, extra: PackedStringArray = PackedStri
 	return args
 
 
-## Awaits frames until condition returns true or the timeout elapses.
-func pump_until(owner: Node, condition: Callable, timeout_sec: float = DEFAULT_TIMEOUT) -> bool:
+## Returns the running SceneTree. The suites run through `-s run_tests.gd`, which
+## is a SceneTree, so frames are pumped there. Test objects are RefCounted and
+## are not in any tree, so they cannot provide get_tree().
+static func main_tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
+
+
+## Awaits frames until condition returns true or the timeout elapses. The owner
+## argument is kept for call-site readability; frames are pumped on the main tree.
+func pump_until(_owner: Object, condition: Callable, timeout_sec: float = DEFAULT_TIMEOUT) -> bool:
+	var tree := main_tree()
+	if tree == null:
+		push_error("pump_until requires a running SceneTree main loop")
+		return condition.call()
 	var deadline := Time.get_ticks_msec() + int(timeout_sec * 1000.0)
 	while Time.get_ticks_msec() < deadline:
 		if condition.call():
 			return true
-		await owner.get_tree().process_frame
+		await tree.process_frame
 	return condition.call()
 
 
