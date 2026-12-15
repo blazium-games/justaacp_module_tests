@@ -30,6 +30,7 @@ Other arguments:
 import argparse
 import http.client
 import json
+import os
 import re
 import sys
 import time
@@ -51,11 +52,15 @@ _state = {
 def _call_injected_mcp_tool(tool_name):
 	target = None
 	for srv in _state.get("mcp_servers", []):
-		if isinstance(srv, dict) and srv.get("type") == "http" and srv.get("url"):
+		if isinstance(srv, dict) and str(srv.get("url", "")).startswith(("http://", "https://")):
 			target = srv
 			break
 	if not target:
-		return {"error": "no http mcp server injected"}
+		env_url = os.environ.get("BLAZIUM_MCP_URL", "")
+		if env_url.startswith(("http://", "https://")):
+			target = {"url": env_url, "headers": []}
+		else:
+			return {"error": "no http mcp server injected", "mcp_servers": _state.get("mcp_servers", [])}
 
 	parsed = urllib.parse.urlparse(str(target["url"]))
 	host = parsed.hostname or "127.0.0.1"
@@ -69,6 +74,8 @@ def _call_injected_mcp_tool(tool_name):
 	for h in target.get("headers", []) or []:
 		if isinstance(h, dict) and h.get("name") and h.get("value"):
 			base_headers[str(h["name"])] = str(h["value"])
+	if "Authorization" not in base_headers and os.environ.get("BLAZIUM_MCP_TOKEN"):
+		base_headers["Authorization"] = "Bearer " + os.environ["BLAZIUM_MCP_TOKEN"]
 
 	def _post(body_obj, sid=None):
 		hdrs = dict(base_headers)
