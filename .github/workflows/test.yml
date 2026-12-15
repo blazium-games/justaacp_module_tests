@@ -10,7 +10,7 @@ on:
       blazium_ref:
         description: "Blazium engine git ref with JustAACP ClassDB bindings (branch, tag, or SHA)"
         required: false
-        default: "blazium_4.8"
+        default: ""
         type: string
       blazium_cli_ref:
         description: "blazium-cli git ref (branch, tag, or SHA)"
@@ -24,9 +24,13 @@ concurrency:
 
 jobs:
   justaacp:
-    name: Build editor, build blazium-cli, and run JustAACP suites
+    name: Build editor, build blazium-cli, and run JustAACP suites (${{ matrix.blazium_branch }})
     runs-on: windows-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        blazium_branch: [blazium_4.8, blazium-dev]
     steps:
       - name: Checkout test project
         uses: actions/checkout@v4
@@ -35,7 +39,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: blazium-games/blazium
-          ref: ${{ github.event.inputs.blazium_ref || 'blazium_4.8' }}
+          ref: ${{ github.event.inputs.blazium_ref || matrix.blazium_branch }}
           path: blazium
           submodules: recursive
 
@@ -52,6 +56,11 @@ jobs:
           repository: blazium-games/blazium-cli
           ref: ${{ github.event.inputs.blazium_cli_ref || 'main' }}
           path: blazium-cli
+
+      - name: Keep blazium-cli checkout out of the project scan
+        shell: pwsh
+        run: |
+          New-Item -ItemType File -Force -Path blazium-cli/.gdignore | Out-Null
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -74,9 +83,9 @@ jobs:
       - name: Install SCons
         run: python -m pip install scons zstandard
 
-      - name: Build editor with tests and JustAACP
+      - name: Build editor with tests, JustAACP, and JustAMCP
         working-directory: blazium
-        run: python -m SCons platform=windows target=editor tests=yes accesskit=no d3d12=no module_justaacp_enabled=yes module_autowork_enabled=yes -j4
+        run: python -m SCons platform=windows target=editor tests=yes accesskit=no d3d12=no module_justaacp_enabled=yes module_justamcp_enabled=yes module_autowork_enabled=yes -j4
 
       - name: Export paths
         shell: pwsh
@@ -97,7 +106,7 @@ jobs:
           & $env:BLAZIUM_CLI_BIN acp presets --json
           if ($LASTEXITCODE -ne 0) { throw "blazium-cli acp presets failed with exit code $LASTEXITCODE" }
 
-      - name: Run JustAACP suites
+      - name: Run JustAACP Autowork suites
         shell: pwsh
         timeout-minutes: 30
         run: |
@@ -131,44 +140,16 @@ jobs:
             throw "JustAACP runner reported failing asserts"
           }
 
-      - name: Run suites through the native CLI with JUnit output
+      - name: Run JustAACP external CLI + live JustAMCP E2E flows
         shell: pwsh
-        timeout-minutes: 30
+        timeout-minutes: 15
         run: |
-          $logOut = "results/justaacp_junit_stdout.log"
-          $logErr = "results/justaacp_junit_stderr.log"
-          $proc = Start-Process -FilePath $env:BLAZIUM_EXE -ArgumentList @("--headless", "--editor", "--path", $env:TEST_PROJECT, "-s", "run_tests.gd", "--aw-dir=res://tests", "--aw-junit=results/junit.xml") -NoNewWindow -PassThru -RedirectStandardOutput $logOut -RedirectStandardError $logErr
-          $summarySeenAt = $null
-          while (-not $proc.HasExited) {
-            Start-Sleep -Seconds 2
-            if ((Test-Path $logOut) -and ($null -eq $summarySeenAt)) {
-              $txt = Get-Content $logOut -Raw -ErrorAction SilentlyContinue
-              if ($txt -and $txt.Contains("AUTOWORK TEST SUMMARY")) {
-                $summarySeenAt = Get-Date
-              }
-            }
-            if ($null -ne $summarySeenAt -and ((Get-Date) - $summarySeenAt).TotalSeconds -ge 15) {
-              Write-Host "Headless editor did not exit within 15s after AUTOWORK TEST SUMMARY; terminating."
-              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-              break
-            }
-          }
-          $proc.WaitForExit(5000) | Out-Null
-          if (Test-Path $logOut) { Get-Content $logOut }
-          if (Test-Path $logErr) { Get-Content $logErr }
-          if (-not (Test-Path results/junit.xml)) {
-            throw "JUnit XML was not produced"
-          }
-          $xml = [xml](Get-Content results/junit.xml -Raw)
-          Write-Host "JUnit tests=$($xml.testsuites.tests) failures=$($xml.testsuites.failures)"
-          if ([int]$xml.testsuites.failures -ne 0) {
-            throw "JUnit reports failing tests"
-          }
+          python scripts/test_justaacp_cli_flows.py --blazium-exe $env:BLAZIUM_EXE --blazium-cli $env:BLAZIUM_CLI_BIN --project-dir $env:TEST_PROJECT
 
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: justaacp-results
+          name: justaacp-results-${{ matrix.blazium_branch }}
           path: results/
           if-no-files-found: ignore

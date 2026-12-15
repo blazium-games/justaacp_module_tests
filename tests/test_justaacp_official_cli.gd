@@ -132,7 +132,7 @@ func test_proxy_session_injects_blazium_mcp_servers() -> void:
 		"acp", "proxy", "--cwd", Helpers.project_root(), "--",
 		Helpers.python_path(), Helpers.mock_agent_path(), "--record", record,
 	])
-	var err := client.start_agent(Helpers.cli_path(), proxy_args, Helpers.project_root())
+	var err: int = client.start_agent(Helpers.cli_path(), proxy_args, Helpers.project_root())
 	assert_eq(err, OK, "start_agent should launch blazium-cli acp proxy")
 
 	var ready := await helpers.pump_until(self, func(): return log.count("session_ready") > 0, 30.0)

@@ -28,9 +28,12 @@ Other arguments:
 """
 
 import argparse
+import http.client
 import json
 import re
 import sys
+import time
+import urllib.parse
 
 SESSION_ID = "mock-session-1"
 PROTOCOL_VERSION = 1
@@ -41,7 +44,68 @@ _state = {
 	"model": "mock-small",
 	"cancelled": False,
 	"next_request_id": 1000,
+	"mcp_servers": [],
 }
+
+
+def _call_injected_mcp_tool(tool_name):
+	target = None
+	for srv in _state.get("mcp_servers", []):
+		if isinstance(srv, dict) and srv.get("type") == "http" and srv.get("url"):
+			target = srv
+			break
+	if not target:
+		return {"error": "no http mcp server injected"}
+
+	parsed = urllib.parse.urlparse(str(target["url"]))
+	host = parsed.hostname or "127.0.0.1"
+	port = parsed.port or 80
+	path = parsed.path or "/mcp"
+	base_headers = {
+		"Content-Type": "application/json",
+		"Accept": "application/json, text/event-stream",
+		"MCP-Protocol-Version": "2025-03-26",
+	}
+	for h in target.get("headers", []) or []:
+		if isinstance(h, dict) and h.get("name") and h.get("value"):
+			base_headers[str(h["name"])] = str(h["value"])
+
+	def _post(body_obj, sid=None):
+		hdrs = dict(base_headers)
+		if sid:
+			hdrs["MCP-Session-Id"] = sid
+		conn = http.client.HTTPConnection(host, port, timeout=15.0)
+		try:
+			conn.request("POST", path, body=json.dumps(body_obj).encode("utf-8"), headers=hdrs)
+			resp = conn.getresponse()
+			raw = resp.read().decode("utf-8", errors="replace")
+			rh = {k.lower(): v for k, v in resp.getheaders()}
+			return resp.status, rh, raw
+		finally:
+			conn.close()
+
+	st, rh, raw = _post({
+		"jsonrpc": "2.0",
+		"id": 1,
+		"method": "initialize",
+		"params": {
+			"protocolVersion": "2025-03-26",
+			"capabilities": {},
+			"clientInfo": {"name": "mock-acp-agent", "version": "1.0.0"},
+		},
+	})
+	sid = rh.get("mcp-session-id", "")
+	if st != 200 or not sid:
+		return {"error": f"initialize failed status={st}", "raw": raw[:300]}
+
+	_post({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}, sid=sid)
+	st2, _, raw2 = _post({
+		"jsonrpc": "2.0",
+		"id": 2,
+		"method": "tools/call",
+		"params": {"name": tool_name, "arguments": {}},
+	}, sid=sid)
+	return {"status": st2, "raw": raw2[:2000]}
 
 
 def _record(entry):
@@ -148,6 +212,16 @@ def _handle_prompt(request_id, params):
 		_respond(request_id, error={"code": -32000, "message": "mock prompt failure"})
 		return
 
+	sleep_match = re.search(r"__sleep__:(\d+(?:\.\d+)?)", text)
+	if sleep_match:
+		time.sleep(float(sleep_match.group(1)))
+
+	mcp_match = re.search(r"__mcp_call__:(\S+)", text)
+	if mcp_match:
+		mcp_res = _call_injected_mcp_tool(mcp_match.group(1))
+		_record({"direction": "mcp_tool_call", "tool": mcp_match.group(1), "response": mcp_res})
+		_update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "mcp-result: " + json.dumps(mcp_res)}})
+
 	_update({"sessionUpdate": "agent_thought_chunk", "content": {"type": "text", "text": "Considering the request."}})
 	_update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "mock-acp reply: " + text}})
 
@@ -251,6 +325,7 @@ def _handle(message):
 			"authMethods": [],
 		})
 	elif method == "session/new":
+		_state["mcp_servers"] = list(params.get("mcpServers", []) or [])
 		_respond(request_id, {
 			"sessionId": SESSION_ID,
 			"modes": _modes(),

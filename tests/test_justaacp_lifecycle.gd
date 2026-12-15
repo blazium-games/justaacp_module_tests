@@ -28,7 +28,7 @@ func test_direct_handshake_reaches_session_ready() -> void:
 	var log := Helpers.SignalLog.new()
 	Helpers.watch(client, LIFECYCLE_SIGNALS, log)
 
-	var err := client.start_agent(Helpers.python_path(), Helpers.mock_args(record), Helpers.project_root())
+	var err: int = client.start_agent(Helpers.python_path(), Helpers.mock_args(record), Helpers.project_root())
 	assert_eq(err, OK, "start_agent should launch the mock agent")
 	assert_true(client.is_connected_to_agent(), "client should report connected right after launch")
 	assert_eq(log.count("connected"), 1, "connected should be emitted once")
