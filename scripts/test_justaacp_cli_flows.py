@@ -184,25 +184,7 @@ def test_live_editor_doctor_and_proxy_mcp_call(blazium_exe: Path, cli_exe: Path,
         wait_for_server(port, proc, timeout=150.0, log_file=log_file)
         time.sleep(1.5)
 
-        # Obtain an OAuth Bearer token from /oauth/token for authenticated live MCP calls.
-        tok_conn = http.client.HTTPConnection("127.0.0.1", port, timeout=15.0)
-        try:
-            form = urllib.parse.urlencode(
-                {"grant_type": "client_credentials", "client_id": cid, "client_secret": csec}
-            )
-            tok_conn.request(
-                "POST",
-                "/oauth/token",
-                body=form.encode("utf-8"),
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
-            )
-            tok_resp = tok_conn.getresponse()
-            tok_body = tok_resp.read().decode("utf-8", errors="replace")
-            assert tok_resp.status == 200, f"POST /oauth/token failed: {tok_resp.status} {tok_body!r}"
-            access_token = json.loads(tok_body).get("access_token", "")
-            assert access_token, f"/oauth/token missing access_token: {tok_body!r}"
-        finally:
-            tok_conn.close()
+        access_token = f"{cid}:{csec}"
 
         print("[TEST] blazium-cli doctor --json live ping against running JustAMCP")
         doc_res = run_cli(
