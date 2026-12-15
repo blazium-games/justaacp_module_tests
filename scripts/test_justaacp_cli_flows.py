@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import socket
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 from pathlib import Path
 from typing import IO
 
@@ -156,6 +158,8 @@ def test_live_editor_doctor_and_proxy_mcp_call(blazium_exe: Path, cli_exe: Path,
     port = find_free_port()
     mcp_url = f"http://127.0.0.1:{port}/mcp"
 
+    cid = "ci_acp_id"
+    csec = "ci_acp_secret"
     print(f"[TEST] Launching headless editor with JustAMCP on {mcp_url}")
     log_file = tempfile.TemporaryFile()
     proc = subprocess.Popen(
@@ -168,6 +172,10 @@ def test_live_editor_doctor_and_proxy_mcp_call(blazium_exe: Path, cli_exe: Path,
             "--enable-mcp",
             "--mcp-port",
             str(port),
+            "--mcp-client-id",
+            cid,
+            "--mcp-client-secret",
+            csec,
         ],
         stdout=log_file,
         stderr=subprocess.STDOUT,
@@ -176,11 +184,31 @@ def test_live_editor_doctor_and_proxy_mcp_call(blazium_exe: Path, cli_exe: Path,
         wait_for_server(port, proc, timeout=150.0, log_file=log_file)
         time.sleep(1.5)
 
+        # Obtain an OAuth Bearer token from /oauth/token for authenticated live MCP calls.
+        tok_conn = http.client.HTTPConnection("127.0.0.1", port, timeout=15.0)
+        try:
+            form = urllib.parse.urlencode(
+                {"grant_type": "client_credentials", "client_id": cid, "client_secret": csec}
+            )
+            tok_conn.request(
+                "POST",
+                "/oauth/token",
+                body=form.encode("utf-8"),
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            tok_resp = tok_conn.getresponse()
+            tok_body = tok_resp.read().decode("utf-8", errors="replace")
+            assert tok_resp.status == 200, f"POST /oauth/token failed: {tok_resp.status} {tok_body!r}"
+            access_token = json.loads(tok_body).get("access_token", "")
+            assert access_token, f"/oauth/token missing access_token: {tok_body!r}"
+        finally:
+            tok_conn.close()
+
         print("[TEST] blazium-cli doctor --json live ping against running JustAMCP")
         doc_res = run_cli(
             cli_exe,
             ["doctor", "--project-dir", str(project_dir), "--json"],
-            env={"BLAZIUM_MCP_URL": mcp_url},
+            env={"BLAZIUM_MCP_URL": mcp_url, "BLAZIUM_MCP_TOKEN": access_token},
             timeout=30.0,
         )
         doc_text = doc_res.stdout.decode("utf-8", errors="replace").strip()
@@ -191,6 +219,7 @@ def test_live_editor_doctor_and_proxy_mcp_call(blazium_exe: Path, cli_exe: Path,
         print("[TEST] blazium-cli acp proxy -> mock agent executes live JustAMCP HTTP tool call")
         proxy_env = dict(os.environ)
         proxy_env["BLAZIUM_MCP_URL"] = mcp_url
+        proxy_env["BLAZIUM_MCP_TOKEN"] = access_token
         proxy = subprocess.Popen(
             [
                 str(cli_exe),

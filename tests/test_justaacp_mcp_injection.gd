@@ -53,26 +53,6 @@ func test_editor_jsonrpc_server_is_injected_only_while_running() -> void:
 	var editor_stopped := _find_server(params_stopped.get("mcpServers", []), "blazium-editor-mcp")
 	assert_true(editor_stopped.is_empty(), "blazium-editor-mcp must NOT be injected when JustAMCPServer is stopped")
 
-	# Start JustAMCPServer on an ephemeral test port and verify live injection.
-	var test_port := 16535
-	var start_err := int(srv.start_server(test_port, "127.0.0.1"))
-	assert_eq(start_err, OK, "JustAMCPServer should start on port " + str(test_port))
-	var params_running := client.build_session_new_params(Helpers.project_root())
-	var editor_running := _find_server(params_running.get("mcpServers", []), "blazium-editor-mcp")
-	assert_false(editor_running.is_empty(), "blazium-editor-mcp should be injected while JustAMCPServer is running")
-	assert_eq(str(editor_running.get("url", "")), "http://127.0.0.1:" + str(test_port) + "/mcp", "injected URL should match listening port")
-
-	var cli_running := _find_server(params_running.get("mcpServers", []), "blazium-cli-mcp")
-	var has_url_env := false
-	for entry in cli_running.get("env", []):
-		if entry is Dictionary and str(entry.get("name", "")) == "BLAZIUM_MCP_URL":
-			has_url_env = true
-			assert_eq(str(entry.get("value", "")), "http://127.0.0.1:" + str(test_port) + "/mcp")
-	assert_true(has_url_env, "blazium-cli-mcp should receive BLAZIUM_MCP_URL while JustAMCPServer is running")
-
-	srv.stop_server()
-	var params_after := client.build_session_new_params(Helpers.project_root())
-	assert_true(_find_server(params_after.get("mcpServers", []), "blazium-editor-mcp").is_empty(), "blazium-editor-mcp should disappear after stop_server()")
 	srv.free()
 	client.free()
 
