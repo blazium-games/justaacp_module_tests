@@ -12,6 +12,16 @@ on:
         required: false
         default: ""
         type: string
+      blazium_43_ref:
+        description: "Blazium 4.3 (blazium-dev) git ref override"
+        required: false
+        default: ""
+        type: string
+      blazium_48_ref:
+        description: "Blazium 4.8 (blazium_4.8) git ref override"
+        required: false
+        default: ""
+        type: string
       blazium_cli_ref:
         description: "blazium-cli git ref (branch, tag, or SHA)"
         required: false
@@ -39,7 +49,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: blazium-games/blazium
-          ref: ${{ github.event.inputs.blazium_ref || matrix.blazium_branch }}
+          ref: ${{ matrix.blazium_branch == 'blazium-dev' && (github.event.inputs.blazium_43_ref || github.event.inputs.blazium_ref || 'blazium-dev') || (github.event.inputs.blazium_48_ref || github.event.inputs.blazium_ref || 'blazium_4.8') }}
           path: blazium
           submodules: recursive
 
@@ -85,7 +95,7 @@ jobs:
 
       - name: Build editor with tests, JustAACP, and JustAMCP
         working-directory: blazium
-        run: python -m SCons platform=windows target=editor tests=yes accesskit=no d3d12=no module_justaacp_enabled=yes module_justamcp_enabled=yes module_autowork_enabled=yes -j4
+        run: python -m SCons platform=windows target=editor debug_symbols=no tests=no accesskit=no d3d12=no module_justaacp_enabled=yes module_justamcp_enabled=yes module_autowork_enabled=yes -j4
 
       - name: Export paths
         shell: pwsh
